@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cross-Stitch Pattern PDF Generator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap');
+  :root {
+    --cream:#f9f4ec; --dark:#1a1410; --rust:#b84a2a; --gold:#c9a227;
+    --green:#3d6b3e; --border:#c8b89a; --shadow:rgba(26,20,16,0.15);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--cream);color:var(--dark);font-family:'DM Mono',monospace;min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;padding:40px 20px 80px;
+    background-image:radial-gradient(ellipse at 10% 0%,rgba(201,162,39,0.08) 0%,transparent 60%),
+    radial-gradient(ellipse at 90% 100%,rgba(184,74,42,0.08) 0%,transparent 60%);}
+  header{text-align:center;margin-bottom:48px;}
+  header h1{font-family:'DM Serif Display',serif;font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;color:var(--dark);}
+  header h1 em{color:var(--rust);font-style:italic;}
+  header p{margin-top:12px;font-size:0.78rem;letter-spacing:0.12em;text-transform:uppercase;color:#7a6a56;}
+  .divider{width:60px;height:2px;background:linear-gradient(90deg,var(--rust),var(--gold));margin:16px auto;border-radius:2px;}
+  .card{background:#fff;border:1.5px solid var(--border);border-radius:4px;box-shadow:0 4px 24px var(--shadow);
+    width:100%;max-width:700px;padding:36px 40px;position:relative;}
+  .card::before{content:'';position:absolute;top:-1.5px;left:16px;right:16px;height:3px;
+    background:linear-gradient(90deg,var(--rust),var(--gold),var(--green));border-radius:0 0 3px 3px;}
+  .section-label{font-size:0.65rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--rust);
+    margin-bottom:12px;margin-top:28px;display:flex;align-items:center;gap:10px;}
+  .section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+  .upload-zone{border:2px dashed var(--border);border-radius:4px;padding:48px 24px;text-align:center;
+    cursor:pointer;transition:border-color .2s,background .2s;position:relative;}
+  .upload-zone:hover,.upload-zone.drag-over{border-color:var(--rust);background:rgba(184,74,42,0.03);}
+  .upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+  .upload-icon{font-size:2.4rem;margin-bottom:12px;display:block;animation:float 3s ease-in-out infinite;}
+  @keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+  .upload-zone h2{font-family:'DM Serif Display',serif;font-size:1.25rem;margin-bottom:6px;}
+  .upload-zone p{font-size:0.72rem;letter-spacing:0.08em;color:#7a6a56;text-transform:uppercase;}
+  #preview-container{display:none;gap:12px;flex-wrap:wrap;margin-top:24px;}
+  #preview-container.visible{display:flex;}
+  .thumb{position:relative;width:90px;height:90px;border-radius:4px;overflow:hidden;border:1.5px solid var(--border);flex-shrink:0;}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .thumb .remove-btn{position:absolute;top:4px;right:4px;background:rgba(26,20,16,0.75);color:#fff;
+    border:none;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;transition:background .15s;}
+  .thumb .remove-btn:hover{background:var(--rust);}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px;}
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field.full{grid-column:1/-1;}
+  label{font-size:0.68rem;letter-spacing:0.12em;text-transform:uppercase;color:#7a6a56;}
+  input[type=text],input[type=number],select{background:var(--cream);border:1.5px solid var(--border);
+    border-radius:3px;padding:9px 12px;font-family:'DM Mono',monospace;font-size:0.85rem;
+    color:var(--dark);outline:none;transition:border-color .2s;width:100%;}
+  input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--rust);}
+  .generate-btn{margin-top:32px;width:100%;background:var(--dark);color:var(--cream);border:none;
+    border-radius:3px;padding:16px;font-family:'DM Mono',monospace;font-size:0.82rem;
+    letter-spacing:0.14em;text-transform:uppercase;cursor:pointer;transition:background .2s;}
+  .generate-btn:hover:not(:disabled){background:var(--rust);}
+  .generate-btn:disabled{opacity:0.5;cursor:not-allowed;}
+  #status{margin-top:20px;font-size:0.78rem;letter-spacing:0.06em;color:#7a6a56;text-align:center;min-height:20px;display:none;}
+  #status.visible{display:block;}
+  .progress-bar-wrap{margin-top:12px;height:4px;background:var(--border);border-radius:2px;overflow:hidden;display:none;}
+  .progress-bar-wrap.visible{display:block;}
+  .progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--rust),var(--gold));border-radius:2px;transition:width .4s ease;width:0%;}
+  .error-msg{margin-top:16px;padding:12px 16px;background:rgba(184,74,42,0.08);border:1px solid rgba(184,74,42,0.3);
+    border-radius:3px;font-size:0.78rem;color:var(--rust);display:none;}
+  .error-msg.visible{display:block;}
+  #download-section{display:none;margin-top:28px;border-top:1.5px solid var(--border);padding-top:24px;text-align:center;}
+  #download-section.visible{display:block;}
+  .download-btn{display:inline-flex;align-items:center;gap:10px;background:var(--green);color:#fff;
+    text-decoration:none;padding:14px 32px;border-radius:3px;font-family:'DM Mono',monospace;
+    font-size:0.82rem;letter-spacing:0.12em;text-transform:uppercase;transition:background .2s;}
+  .download-btn:hover{background:#2d5230;}
+  .success-msg{font-family:'DM Serif Display',serif;font-size:1.1rem;margin-bottom:12px;color:var(--green);}
+  .info-note{font-size:0.7rem;letter-spacing:0.06em;color:#9a8870;margin-top:8px;line-height:1.7;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cross-Stitch <em>Pattern</em><br>PDF Generator</h1>
+  <div class="divider"></div>
+  <p>Upload image &rarr; A4 pattern PDF in Shakya Creations format</p>
+</header>
+
+<div class="card">
+  <div class="section-label">Image</div>
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="file-input" accept="image/*" />
+    <span class="upload-icon">&#129525;</span>
+    <h2>Drop image here</h2>
+    <p>or click to browse &middot; PNG, JPG, WEBP</p>
+  </div>
+  <div id="preview-container"></div>
+
+  <div class="section-label">Pattern Settings</div>
+  <div class="field-row">
+    <div class="field full">
+      <label>Pattern Name</label>
+      <input type="text" id="pattern-name" value="Flower" />
+    </div>
+    <div class="field">
+      <label>Designer</label>
+      <input type="text" id="designer" value="Shakya Creations" />
+    </div>
+    <div class="field">
+      <label>Fabric</label>
+      <input type="text" id="fabric" value="Aida 14, White" />
+    </div>
+    <div class="field">
+      <label>Aida Count</label>
+      <select id="aida-count">
+        <option value="11">11 Count</option>
+        <option value="14" selected>14 Count</option>
+        <option value="16">16 Count</option>
+        <option value="18">18 Count</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Pattern Width (stitches)</label>
+      <input type="number" id="grid-w" value="142" min="20" max="500" />
+    </div>
+    <div class="field">
+      <label>Max Thread Colors</label>
+      <input type="number" id="max-colors" value="26" min="4" max="60" />
+    </div>
+    <div class="field full">
+      <p class="info-note">
+        Your image is pixelated to the stitch grid, colours matched to Anchor thread numbers,
+        then exported as multi-page A4 PDF: chart pages first, then a floss legend page
+        — exactly matching the Shakya Creations layout.
+      </p>
+    </div>
+  </div>
+
+  <button class="generate-btn" id="generate-btn" disabled>Generate PDF Pattern</button>
+
+  <div id="status" class="visible">Upload an image to begin.</div>
+  <div class="progress-bar-wrap" id="progress-bar-wrap">
+    <div class="progress-bar-fill" id="progress-bar-fill"></div>
+  </div>
+  <div class="error-msg" id="error-msg"></div>
+
+  <div id="download-section">
+    <p class="success-msg">Your pattern is ready! &#10022;</p>
+    <a class="download-btn" id="download-link" href="#" download="cross_stitch_pattern.pdf">&#11015; Download PDF</a>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+============================================================ */
+let uploadedImage = null;
+
+const zone      = document.getElementById('upload-zone');
+const fileInput = document.getElementById('file-input');
+const preview   = document.getElementById('preview-container');
+const genBtn    = document.getElementById('generate-btn');
+const statusEl  = document.getElementById('status');
+const progressW = document.getElementById('progress-bar-wrap');
+const progressF = document.getElementById('progress-bar-fill');
+const errorEl   = document.getElementById('error-msg');
+const dlSection = document.getElementById('download-section');
+const dlLink    = document.getElementById('download-link');
+
+/* ============================================================
+   UPLOAD
+============================================================ */
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    uploadedImage = img;
+    preview.classList.add('visible');
+    preview.innerHTML = '';
+    const wrap = document.createElement('div'); wrap.className = 'thumb';
+    const im   = document.createElement('img'); im.src = url;
+    const btn  = document.createElement('button'); btn.className = 'remove-btn'; btn.innerHTML = '&times;';
+    btn.onclick = e => { e.stopPropagation(); preview.innerHTML=''; preview.classList.remove('visible'); uploadedImage=null; genBtn.disabled=true; setStatus('Upload an image to begin.'); };
+    wrap.append(im, btn); preview.appendChild(wrap);
+    const base = file.name.replace(/\.[^.]+$/,'').replace(/[-_]/g,' ');
+    document.getElementById('pattern-name').value = base.charAt(0).toUpperCase()+base.slice(1) || 'Flower';
+    genBtn.disabled = false;
+    setStatus('Image ready — click Generate PDF Pattern.');
+  };
+  img.src = url;
+}
+
+/* ============================================================
+   HELPERS
+============================================================ */
+function setStatus(msg)  { statusEl.textContent=msg; statusEl.classList.add('visible'); }
+function setProgress(p)  { progressW.classList.add('visible'); progressF.style.width=p+'%'; }
+function showError(msg)  { errorEl.textContent=msg; errorEl.classList.add('visible'); }
+function clearError()    { errorEl.classList.remove('visible'); }
+function sleep(ms)       { return new Promise(r=>setTimeout(r,ms)); }
+
+/* ============================================================
+   ANCHOR THREAD PALETTE
+============================================================ */
+const ANCHOR = [
+  {num:'13',  name:'Salmon DK',           r:230,g:115,b:95},
+  {num:'22',  name:'Burgundy VY DK',      r:138,g:20, b:38},
+  {num:'25',  name:'Carnation LT',        r:255,g:168,b:158},
+  {num:'41',  name:'Carmine Rose Med LT', r:238,g:108,b:128},
+  {num:'100', name:'Violet Med DK',       r:118,g:88, b:158},
+  {num:'108', name:'Lavender LT',         r:198,g:183,b:228},
+  {num:'111', name:'Lavender Med DK',     r:138,g:108,b:183},
+  {num:'123', name:'Blueberry DK',        r:53, g:58, b:138},
+  {num:'253', name:'Parrot Green VY LT',  r:183,g:223,b:158},
+  {num:'266', name:'Avocado Med LT',      r:158,g:193,b:88},
+  {num:'267', name:'Avocado Med',         r:118,g:158,b:48},
+  {num:'301', name:'Citrus',              r:255,g:228,b:78},
+  {num:'302', name:'Citrus Med LT',       r:248,g:213,b:58},
+  {num:'323', name:'Apricot LT',          r:255,g:198,b:138},
+  {num:'386', name:'Citrus VY LT',        r:255,g:243,b:138},
+  {num:'403', name:'Black',               r:18, g:13, b:13},
+  {num:'842', name:'Fern Green LT',       r:98, g:153,b:78},
+  {num:'1002',name:'Antique Gold LT',     r:208,g:178,b:98},
+  {num:'1003',name:'Amberglow',           r:218,g:148,b:58},
+  {num:'1006',name:'Cherry Red',          r:198,g:38, b:48},
+  {num:'1010',name:'Cinnamon VY LT',      r:233,g:198,b:163},
+  {num:'1022',name:'Peony Med LT',        r:218,g:88, b:108},
+  {num:'1048',name:'Cinnamon Med',        r:173,g:113,b:68},
+  {num:'1098',name:'Crimson Red LT',      r:208,g:58, b:68},
+  {num:'2',   name:'White',               r:252,g:250,b:245},
+  {num:'9',   name:'Salmon LT',           r:248,g:172,b:158},
+  {num:'334', name:'Baby Blue Med',       r:98, g:148,b:208},
+  {num:'885', name:'Tan VY LT',           r:233,g:213,b:178},
+  {num:'888', name:'Desert Sand DK',      r:178,g:138,b:88},
+  {num:'371', name:'Mustard',             r:198,g:163,b:28},
+];
+
+const SYMBOLS = ['K','D','A','6','U','V','■','▲','●','◆','★','◉','□','△','○','◇',
+                 '☆','◎','·','♦','✦','✕','✚','▽','B','C','E','F','G','H'];
+
+function cdist(r1,g1,b1,r2,g2,b2){ return (r1-r2)**2+(g1-g2)**2+(b1-b2)**2; }
+function nearestAnchor(r,g,b){ let best=ANCHOR[0],bd=Infinity; for(const c of ANCHOR){const d=cdist(r,g,b,c.r,c.g,c.b);if(d<bd){bd=d;best=c;}} return best; }
+function contrast(r,g,b){ return (0.299*r+0.587*g+0.114*b)>128?'rgba(0,0,0,0.72)':'rgba(255,255,255,0.85)'; }
+
+/* ============================================================
+   MEDIAN-CUT QUANTIZATION
+============================================================ */
+function medianCut(pixels, maxColors) {
+  let buckets=[pixels.slice()];
+  while(buckets.length<maxColors){
+    buckets.sort((a,b)=>b.length-a.length);
+    const bkt=buckets.shift();
+    if(bkt.length<2){buckets.push(bkt);break;}
+    let rn=255,rx=0,gn=255,gx=0,bn=255,bx=0;
+    for(const p of bkt){if(p.r<rn)rn=p.r;if(p.r>rx)rx=p.r;if(p.g<gn)gn=p.g;if(p.g>gx)gx=p.g;if(p.b<bn)bn=p.b;if(p.b>bx)bx=p.b;}
+    const rR=rx-rn,gR=gx-gn,bR=bx-bn;
+    const ch=rR>=gR&&rR>=bR?'r':gR>=bR?'g':'b';
+    bkt.sort((a,b)=>a[ch]-b[ch]);
+    const mid=Math.floor(bkt.length/2);
+    buckets.push(bkt.slice(0,mid)); buckets.push(bkt.slice(mid));
+  }
+  return buckets.map(b=>({
+    r:Math.round(b.reduce((s,p)=>s+p.r,0)/b.length),
+    g:Math.round(b.reduce((s,p)=>s+p.g,0)/b.length),
+    b:Math.round(b.reduce((s,p)=>s+p.b,0)/b.length),
+  }));
+}
+
+/* ============================================================
+   PROCESS IMAGE -> GRID
+============================================================ */
+function processImage(imgEl, targetCols, maxColors) {
+  const aspect = imgEl.naturalHeight / imgEl.naturalWidth;
+  const cols   = targetCols;
+  const rows   = Math.round(cols * aspect);
+
+  const cv = document.createElement('canvas');
+  cv.width=cols; cv.height=rows;
+  const ctx=cv.getContext('2d');
+  ctx.drawImage(imgEl,0,0,cols,rows);
+  const px=ctx.getImageData(0,0,cols,rows).data;
+
+  // Raw pixel array
+  const raw=[];
+  for(let i=0;i<cols*rows;i++){
+    if(px[i*4+3]>=50) raw.push({r:px[i*4],g:px[i*4+1],b:px[i*4+2]});
+  }
+
+  // Quantize
+  const palette=medianCut(raw, maxColors);
+
+  // Map palette -> Anchor, deduplicate by thread num
+  const anchorForPal=palette.map(c=>nearestAnchor(c.r,c.g,c.b));
+  const seenNums=new Map(); // num -> thread index in final list
+  const threads=[];
+  anchorForPal.forEach(a=>{
+    if(!seenNums.has(a.num)){
+      seenNums.set(a.num, threads.length);
+      threads.push({...a, symbol:SYMBOLS[threads.length%SYMBOLS.length]});
+    }
+  });
+
+  // Build grid (each cell = thread index, -1 = transparent)
+  const grid=[];
+  for(let r=0;r<rows;r++){
+    const row=[];
+    for(let c=0;c<cols;c++){
+      const i=(r*cols+c)*4;
+      if(px[i+3]<50){row.push(-1);continue;}
+      const pr=px[i],pg=px[i+1],pb=px[i+2];
+      // Find nearest palette entry
+      let bp=0,bd=Infinity;
+      for(let p=0;p<palette.length;p++){const d=cdist(pr,pg,pb,palette[p].r,palette[p].g,palette[p].b);if(d<bd){bd=d;bp=p;}}
+      const anchorNum=anchorForPal[bp].num;
+      row.push(seenNums.get(anchorNum)??0);
+    }
+    grid.push(row);
+  }
+
+  return {grid, rows, cols, threads};
+}
+
+/* ============================================================
+   COMPUTE A4 PAGE SPLITS
+   Cell=7pt, margins: left=36, top=42, right=20, bottom=25
+============================================================ */
+const A4W=595, A4H=842, CELL=7, SCALE=2;
+const ML=36, MT=42, MR=20, MB=25;
+
+function computePages(rows, cols){
+  const cPP=Math.floor((A4W-ML-MR)/CELL);
+  const rPP=Math.floor((A4H-MT-MB)/CELL);
+  const pages=[];
+  for(let sr=0;sr<rows;sr+=rPP)
+    for(let sc=0;sc<cols;sc+=cPP)
+      pages.push({sr,er:Math.min(sr+rPP,rows),sc,ec:Math.min(sc+cPP,cols)});
+  return pages;
+}
+
+/* ============================================================
+   RENDER: PAGE HEADER
+============================================================ */
+function pageHeader(ctx, pageNum, patternName, designer){
+  const W=A4W, S=SCALE;
+  ctx.fillStyle='#111';
+  ctx.font=`${9*S}px monospace`;
+  ctx.textAlign='left';
+  ctx.fillText(`Page ${pageNum}   ${patternName}`, 28*S, 24*S);
+  ctx.textAlign='right';
+  ctx.fillText(designer, (W-28)*S, 24*S);
+  ctx.textAlign='left';
+  ctx.strokeStyle='#ccc'; ctx.lineWidth=S*0.5;
+  ctx.beginPath(); ctx.moveTo(28*S,30*S); ctx.lineTo((W-28)*S,30*S); ctx.stroke();
+}
+
+/* ============================================================
+   RENDER: LEGEND PAGE
+============================================================ */
+function renderLegend(patternName, designer, fabric, aidaCount, gCols, gRows, threads, pageNum){
+  const W=A4W, H=A4H, S=SCALE;
+  const cv=document.createElement('canvas'); cv.width=W*S; cv.height=H*S;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W*S,H*S);
+  pageHeader(ctx, pageNum, patternName, designer);
+
+  let y=52;
+  function row(lbl, v1, v2){
+    ctx.font=`bold ${8.5*S}px monospace`; ctx.fillStyle='#111'; ctx.textAlign='left';
+    ctx.fillText(lbl, 28*S, y*S);
+    ctx.font=`${8.5*S}px monospace`;
+    ctx.fillText(v1, 108*S, y*S);
+    if(v2){y+=12; ctx.fillText(v2, 108*S, y*S);}
+    y+=14;
+  }
+
+  row('Pattern Name:', patternName);
+  row('Designed By:', designer);
+  row('Copyright:', designer);
+  row('Fabric:', fabric);
+  // Stitch count
+  ctx.font=`${8.5*S}px monospace`; ctx.fillStyle='#111';
+  ctx.fillText(`${gCols}w X ${gRows}h Stitches`, 108*S, y*S); y+=14;
+  const w14=(gCols/14).toFixed(0), h14=(gRows/14).toFixed(0);
+  const w11=(gCols/11).toFixed(0), h11=(gRows/11).toFixed(0);
+  row('Size(s):', `14 Count,   ${w14}-1/8 X ${h14}-1/2h in`, `11 Count,   ${w11}-7/8 X ${h11}-1/2h in`);
+
+  y+=8;
+  ctx.strokeStyle='#bbb'; ctx.lineWidth=S;
+  ctx.beginPath(); ctx.moveTo(28*S,y*S); ctx.lineTo((W-28)*S,y*S); ctx.stroke();
+  y+=16;
+
+  ctx.font=`bold ${9*S}px monospace`; ctx.fillStyle='#111';
+  ctx.fillText('Floss Used for Full Stitches:', 28*S, y*S);
+  y+=12;
+
+  // Table header underline
+  ctx.strokeStyle='#999'; ctx.lineWidth=S*0.5;
+  ctx.beginPath(); ctx.moveTo(28*S,(y+10)*S); ctx.lineTo((W-28)*S,(y+10)*S); ctx.stroke();
+
+  ctx.font=`bold ${7.5*S}px monospace`; ctx.fillStyle='#444';
+  ctx.fillText('Symbol', 28*S, y*S);
+  ctx.fillText('Strands', 95*S, y*S);
+  ctx.fillText('Type',   148*S, y*S);
+  ctx.fillText('Number', 196*S, y*S);
+  ctx.fillText('Color',  255*S, y*S);
+  y+=15;
+
+  for(const t of threads){
+    if(y>H-40) break;
+    const cy=y-8;
+    // Left swatch
+    ctx.fillStyle=`rgb(${t.r},${t.g},${t.b})`;
+    ctx.fillRect(28*S,cy*S,11*S,11*S);
+    ctx.strokeStyle='#888'; ctx.lineWidth=S*0.4;
+    ctx.strokeRect(28*S,cy*S,11*S,11*S);
+    // Right symbol swatch
+    ctx.fillStyle=`rgb(${t.r},${t.g},${t.b})`;
+    ctx.fillRect(44*S,cy*S,11*S,11*S);
+    ctx.strokeRect(44*S,cy*S,11*S,11*S);
+    ctx.fillStyle=contrast(t.r,t.g,t.b);
+    ctx.font=`${7*S}px monospace`; ctx.textAlign='center';
+    ctx.fillText(t.symbol.slice(0,1), (44+5.5)*S,(cy+8.5)*S);
+    ctx.textAlign='left';
+    // Text
+    ctx.fillStyle='#111'; ctx.font=`${7.5*S}px monospace`;
+    ctx.fillText('2',      95*S, y*S);
+    ctx.fillText('Anchor', 148*S, y*S);
+    ctx.fillText(t.num,    196*S, y*S);
+    ctx.fillText(t.name,   255*S, y*S);
+    // Row line
+    ctx.strokeStyle='#eee'; ctx.lineWidth=S*0.4;
+    ctx.beginPath(); ctx.moveTo(28*S,(y+5)*S); ctx.lineTo((W-28)*S,(y+5)*S); ctx.stroke();
+    y+=16;
+  }
+  return cv;
+}
+
+/* ============================================================
+   RENDER: GRID CHART PAGE
+============================================================ */
+function renderGrid(grid, threads, sr, er, sc, ec, pageNum, patternName, designer){
+  const W=A4W, H=A4H, S=SCALE;
+  const cv=document.createElement('canvas'); cv.width=W*S; cv.height=H*S;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W*S,H*S);
+  pageHeader(ctx, pageNum, patternName, designer);
+
+  const vR=er-sr, vC=ec-sc;
+
+  // Column rulers every 10
+  ctx.fillStyle='#555'; ctx.font=`${5.5*S}px monospace`; ctx.textAlign='center';
+  for(let c=sc;c<ec;c++){
+    if((c+1)%10===0||c===sc){
+      ctx.fillText(String(c+1), (ML+(c-sc)*CELL+CELL/2)*S, (MT-4)*S);
+    }
+  }
+  // Row rulers every 10
+  ctx.textAlign='right';
+  for(let r=sr;r<er;r++){
+    if((r+1)%10===0||r===sr){
+      ctx.fillText(String(r+1), (ML-3)*S, (MT+(r-sr)*CELL+CELL*0.72)*S);
+    }
+  }
+  ctx.textAlign='left';
+
+  // Cells
+  for(let r=sr;r<er;r++){
+    for(let c=sc;c<ec;c++){
+      const ti=grid[r]&&grid[r][c]!==undefined?grid[r][c]:-1;
+      const x=ML+(c-sc)*CELL, y=MT+(r-sr)*CELL;
+      if(ti<0||!threads[ti]){
+        ctx.fillStyle='#d0d0d0';
+      } else {
+        const t=threads[ti];
+        ctx.fillStyle=`rgb(${t.r},${t.g},${t.b})`;
+        ctx.fillRect(x*S,y*S,CELL*S,CELL*S);
+        ctx.fillStyle=contrast(t.r,t.g,t.b);
+        ctx.font=`${(CELL-0.5)*S}px monospace`; ctx.textAlign='center';
+        ctx.fillText(t.symbol.slice(0,1),(x+CELL/2)*S,(y+CELL*0.82)*S);
+        ctx.textAlign='left';
+      }
+      // Fine cell border
+      ctx.strokeStyle='rgba(0,0,0,0.10)'; ctx.lineWidth=0.3;
+      ctx.strokeRect(x*S,y*S,CELL*S,CELL*S);
+    }
+  }
+
+  // Bold lines every 10
+  const gW=vC*CELL, gH=vR*CELL;
+  ctx.strokeStyle='rgba(0,0,0,0.38)'; ctx.lineWidth=S*0.65;
+  for(let r=0;r<=vR;r++){
+    if((sr+r)%10===0||r===0||r===vR){
+      const gy=(MT+r*CELL)*S;
+      ctx.beginPath(); ctx.moveTo(ML*S,gy); ctx.lineTo((ML+gW)*S,gy); ctx.stroke();
+    }
+  }
+  for(let c=0;c<=vC;c++){
+    if((sc+c)%10===0||c===0||c===vC){
+      const gx=(ML+c*CELL)*S;
+      ctx.beginPath(); ctx.moveTo(gx,MT*S); ctx.lineTo(gx,(MT+gH)*S); ctx.stroke();
+    }
+  }
+  // Outer border
+  ctx.strokeStyle='rgba(0,0,0,0.55)'; ctx.lineWidth=S;
+  ctx.strokeRect(ML*S,MT*S,gW*S,gH*S);
+
+  return cv;
+}
+
+/* ============================================================
+   BUILD PDF FROM CANVAS ARRAY
+============================================================ */
+async function buildPDF(canvases){
+  const enc=new TextEncoder();
+  const parts=[]; const objOff={};
+  function push(s){parts.push(enc.encode(s));}
+  function pushBin(a){parts.push(a instanceof Uint8Array?a:new Uint8Array(a));}
+  function byteLen(){return parts.reduce((a,p)=>a+p.byteLength,0);}
+
+  push('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+  let n=1;
+  const pagesN=n++;   // written last
+  const pageNs=[];
+
+  for(let i=0;i<canvases.length;i++){
+    const cv=canvases[i], W=cv.width/SCALE, H=cv.height/SCALE;
+    const jpg=cv.toDataURL('image/jpeg',0.93).split(',')[1];
+    const imgBytes=Uint8Array.from(atob(jpg),c=>c.charCodeAt(0));
+
+    const imgN=n++;
+    objOff[imgN]=byteLen();
+    push(`${imgN} 0 obj\n`);
+    push(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height}`);
+    push(` /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`);
+    push(` /Length ${imgBytes.byteLength} >>\nstream\n`);
+    pushBin(imgBytes);
+    push('\nendstream\nendobj\n');
+
+    const cont=enc.encode(`q ${W} 0 0 ${H} 0 0 cm /Im${imgN} Do Q\n`);
+    const contN=n++;
+    objOff[contN]=byteLen();
+    push(`${contN} 0 obj\n<< /Length ${cont.byteLength} >>\nstream\n`);
+    pushBin(cont);
+    push('\nendstream\nendobj\n');
+
+    const pgN=n++;
+    pageNs.push(pgN);
+    objOff[pgN]=byteLen();
+    push(`${pgN} 0 obj\n`);
+    push(`<< /Type /Page /Parent ${pagesN} 0 R `);
+    push(`/MediaBox [0 0 ${W} ${H}] `);
+    push(`/Contents ${contN} 0 R `);
+    push(`/Resources << /XObject << /Im${imgN} ${imgN} 0 R >> >> >>\n`);
+    push(`endobj\n`);
+  }
+
+  // Pages
+  objOff[pagesN]=byteLen();
+  push(`${pagesN} 0 obj\n<< /Type /Pages /Kids [`);
+  push(pageNs.map(x=>`${x} 0 R`).join(' '));
+  push(`] /Count ${canvases.length} >>\nendobj\n`);
+
+  // Catalog
+  const catN=n++;
+  objOff[catN]=byteLen();
+  push(`${catN} 0 obj\n<< /Type /Catalog /Pages ${pagesN} 0 R >>\nendobj\n`);
+
+  const xref=byteLen();
+  push(`xref\n0 ${n}\n`);
+  push(`0000000000 65535 f \n`);
+  for(let i=1;i<n;i++) push(String(objOff[i]||0).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${n} /Root ${catN} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+
+  const total=byteLen(), buf=new Uint8Array(total);
+  let off=0; for(const p of parts){buf.set(p,off);off+=p.byteLength;}
+  return buf;
+}
+
+/* ============================================================
+   GENERATE
+============================================================ */
+genBtn.addEventListener('click', async () => {
+  if(!uploadedImage) return;
+  clearError();
+  dlSection.classList.remove('visible');
+  genBtn.disabled=true;
+  setProgress(5);
+  setStatus('Processing image...');
+
+  const patternName = document.getElementById('pattern-name').value||'Flower';
+  const designer    = document.getElementById('designer').value||'Shakya Creations';
+  const fabric      = document.getElementById('fabric').value||'Aida 14, White';
+  const aidaCount   = parseInt(document.getElementById('aida-count').value)||14;
+  const gridW       = parseInt(document.getElementById('grid-w').value)||142;
+  const maxColors   = parseInt(document.getElementById('max-colors').value)||26;
+
+  try {
+    await sleep(30);
+    setStatus('Quantizing colors...');
+    setProgress(20);
+    await sleep(30);
+
+    const {grid, rows, cols, threads} = processImage(uploadedImage, gridW, maxColors);
+
+    setProgress(45);
+    setStatus(`${threads.length} Anchor colors mapped. Computing page splits...`);
+    await sleep(30);
+
+    const pages = computePages(rows, cols);
+    const totalPages = pages.length + 1;
+
+    setStatus(`Rendering ${totalPages} A4 pages...`);
+    setProgress(55);
+
+    const canvases=[];
+    let pNum=1;
+
+    for(let i=0;i<pages.length;i++){
+      const p=pages[i];
+      canvases.push(renderGrid(grid, threads, p.sr, p.er, p.sc, p.ec, pNum, patternName, designer));
+      pNum++;
+      setProgress(55+Math.round(i/pages.length*30));
+      await sleep(8);
+    }
+
+    // Legend page last (matching reference: "Page 7 Flower" is last)
+    canvases.push(renderLegend(patternName, designer, fabric, aidaCount, cols, rows, threads, pNum));
+
+    setProgress(90);
+    setStatus('Assembling PDF...');
+    await sleep(30);
+
+    const pdfBytes = await buildPDF(canvases);
+
+    setProgress(100);
+    setStatus(`Done! ${totalPages} A4 pages  |  ${threads.length} thread colors  |  ${cols}w x ${rows}h stitches`);
+
+    const blob=new Blob([pdfBytes],{type:'application/pdf'});
+    dlLink.href=URL.createObjectURL(blob);
+    dlLink.download=patternName.replace(/\s+/g,'_')+'_cross_stitch.pdf';
+    dlSection.classList.add('visible');
+
+  } catch(err) {
+    showError('Error: '+err.message);
+    setStatus('Something went wrong. Please try again.');
+    console.error(err);
+  } finally {
+    genBtn.disabled=false;
+  }
+});
+</script>
+</body>
+</html>
